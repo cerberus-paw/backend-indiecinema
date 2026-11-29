@@ -47,13 +47,11 @@ backend-indiecinema/
 ├── docs/recomendaciones.md  con qué variables y reglas sugiere algo el reporte
 ├── nucleo/                MVC común: ruteo, middleware, base de datos, vistas y errores
 ├── cuentas/               /cuenta/   registro, ingreso, sesión, roles y usuarios del administrador
-├── programacion/          /          obras, salas, funciones, cartelera y votación de títulos
+├── programacion/          /          obras, salas, funciones, cartelera, votación de títulos y pedidos de títulos
 ├── funciones/             /funcion/  las reservas con el cupo de cada función, sus paneles y el acuerdo de fecha
-├── moderacion/            /moderacion/  las solicitudes de sala y su bandeja (EF-07.2); lo demás de EF-07 y los términos llegan con EF-07 y EF-16
-└── recaudacion/           /recaudacion/: los reportes (EF-09), el reparto de lo cobrado (EF-08.1, EF-08.2) y las liquidaciones por mes (EF-08.3)
+├── moderacion/            /moderacion/  las solicitudes de sala con su documentación, las obras pendientes y las denuncias
+└── recaudacion/           /recaudacion/ los reportes, el reparto de lo cobrado, las liquidaciones por mes y los beneficios (puntos, cupones y comercios)
 ```
-
-Lo que todavía no está (los beneficios, dentro de recaudación) se suma con la misma forma.
 
 Cada subsistema tiene la misma estructura por dentro:
 
@@ -134,9 +132,8 @@ todo el sitio se vea igual aunque lo sirvan subsistemas distintos.
   y en `/tmp`. PHP usa `php.ini-production` también en desarrollo; el detalle de los errores en
   pantalla lo decide `config.ini`.
 - **Los archivos subidos van a un volumen del subsistema dueño**, fuera del webroot, y los entrega
-  un controlador. La E2 sólo nombraba la documentación de las salas, que es de moderación; la E3
-  suma la imagen de la sala y el afiche de la obra, así que programación ya tiene el suyo. Cuentas
-  y moderación suman el propio cuando guarden archivos (la foto de perfil, la documentación).
+  un controlador: `archivos-programacion` guarda las fotos de las salas y los afiches de las obras,
+  y `archivos-moderacion` la documentación de las salas y las fotos de las denuncias.
 - **La ficha de una función es `/cartelera/{id}`, y la sirve programación.** nginx reparte por
   prefijo y manda todo `/funcion/` al subsistema funciones, pero la ficha (las obras, la sala, la
   fecha, el precio y el estado) es de programación, que tiene esos datos: bajo `/funcion/` le
@@ -941,3 +938,13 @@ gitleaks se corre igual en la máquina antes de subir algo:
 ```
 docker run --rm -v $PWD:/repo ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
 ```
+
+## Uso de inteligencia artificial
+
+Claude Code (Anthropic) se usó para:
+
+- escribir y corregir código del back y del front (controladores, servicios, migraciones, plantillas Twig, CSS y JavaScript) en los cinco subsistemas;
+- las pruebas de PHPUnit y Playwright, la CI/CD y el despliegue en AWS;
+- la documentación.
+
+Cada cambio salió de una tarea de Jira, fue en su propio PR con la CI en verde y se probó a mano antes de darlo por terminado. Las decisiones de diseño, el modelo de datos y las reglas del negocio son del grupo.

@@ -733,14 +733,15 @@ nuevo probado en el sitio de desarrollo. El front tiene las mismas dos ramas.
 
 ### Despliegue continuo
 
-Cuando la CI pasa en un push a `main` o a `dev` del back o del front, el workflow `CD` entra
-por SSH al servidor de esa rama y corre `herramientas/desplegar.sh`: trae los dos repositorios (cada
+Cuando la CI pasa en un push a `main` o a `dev` del back o del front, su último trabajo llama al
+workflow `CD` (`cd.yml`, reutilizable), que entra por SSH al servidor de esa rama y corre `herramientas/desplegar.sh`: trae los dos repositorios (cada
 servidor tiene clonada su rama), instala las dependencias, recrea lo que cambió, migra y comprueba
 que el sitio responda. A mano: Actions → CD → Run workflow, eligiendo la rama. Cada repositorio
 tiene un environment por servidor, `produccion` y `desarrollo`, con el secreto
 `SSH_CLAVE_DESPLIEGUE` (una clave ed25519 sólo para esto, distinta en cada uno) y las variables
 `SERVIDOR` (`ubuntu@<ip>`) y `SSH_HUELLA_SERVIDOR` (su línea de `known_hosts`). El environment lo
-elige el workflow por la rama, porque `workflow_run` corre siempre en la rama por defecto. En el
+elige el workflow por la rama. El CD va dentro de la CI y no se dispara con `workflow_run`, que GitHub
+corre siempre en la rama por defecto: así el despliegue figura con la rama y el commit que publica. En el
 servidor, la clave pública sólo puede correr ese script: la línea de `authorized_keys` está en su
 encabezado.
 

@@ -6,39 +6,36 @@
 
 name: CD
 
+# Lo llama la CI como último trabajo de un push a main o a dev, cuando todo lo demás pasó. Antes se
+# disparaba con workflow_run, pero GitHub corre esos workflows en la rama por defecto (dev): el
+# despliegue a producción figuraba como de dev, con el último commit de dev, aunque publicara main.
+# Llamado desde la CI, la corrida y el despliegue quedan con la rama y el commit que se publican.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main, dev]
+  workflow_call:
   # Para volver a desplegar a mano, desde la pestaña Actions, eligiendo la rama.
   workflow_dispatch:
 
 # No lee ni escribe nada del repositorio: sólo entra al servidor.
 permissions: {}
 
-# Uno por vez en cada servidor y sin cancelar: cortar un despliegue a mitad de una migración es peor
-# que esperar. Producción y desarrollo no se esperan entre sí.
-concurrency:
-  group: despliegue-${{ github.event.workflow_run.head_branch || github.ref_name }}
-  cancel-in-progress: false
-
 jobs:
   desplegar:
-    name: Desplegar ${{ github.event.workflow_run.head_branch || github.ref_name }}
-    # Sólo main y dev, y sólo si la CI pasó en un push: también corre en los PR. La rama
-    # elige el environment y no al revés: workflow_run corre siempre en la rama por defecto, así que
-    # la política de ramas del environment no alcanza para separar los dos servidores.
-    if: >-
-      contains(fromJSON('["main", "dev"]'), github.event.workflow_run.head_branch || github.ref_name)
-      && (github.event_name == 'workflow_dispatch'
-        || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    name: Desplegar ${{ github.ref_name }}
+    # Sólo main y dev: a mano se puede elegir cualquier rama. Que sea un push y que la CI haya
+    # pasado lo controla la CI antes de llamarlo.
+    if: contains(fromJSON('["main", "dev"]'), github.ref_name)
+    # Uno por vez en cada servidor y sin cancelar: cortar un despliegue a mitad de una migración es
+    # peor que esperar. Producción y desarrollo no se esperan entre sí. Va en el trabajo y no en el
+    # workflow porque ahora es reutilizable.
+    concurrency:
+      group: despliegue-${{ github.ref_name }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Cada environment guarda la clave y la dirección de su servidor.
     environment:
-      name: ${{ (github.event.workflow_run.head_branch || github.ref_name) == 'main' && 'produccion' || 'desarrollo' }}
-      url: ${{ (github.event.workflow_run.head_branch || github.ref_name) == 'main' && 'https://indiecinema.duckdns.org' || 'https://indiecinema-dev.duckdns.org' }}
+      name: ${{ github.ref_name == 'main' && 'produccion' || 'desarrollo' }}
+      url: ${{ github.ref_name == 'main' && 'https://indiecinema.duckdns.org' || 'https://indiecinema-dev.duckdns.org' }}
     steps:
       - name: Clave y huella del servidor
         env:
@@ -62,7 +59,7 @@ jobs:
   e2e:
     name: Pruebas de punta a punta
     needs: desplegar
-    if: (github.event.workflow_run.head_branch || github.ref_name) == 'dev'
+    if: github.ref_name == 'dev'
     permissions:
       contents: read
     uses: cerberus-paw/frontend-indiecinema/.github/workflows/e2e.yml@dev
@@ -81,7 +78,7 @@ jobs:
   zap:
     name: Análisis con OWASP ZAP
     needs: desplegar
-    if: (github.event.workflow_run.head_branch || github.ref_name) == 'dev'
+    if: github.ref_name == 'dev'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -92,7 +89,7 @@ jobs:
       # Las reglas de la versión que se acaba de publicar.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           sparse-checkout: .zap
       # -I: que una alerta no haga fallar este paso; lo decide el que sigue, por el riesgo y no por
       # la regla. La imagen corre como otro usuario y escribe el informe en la carpeta montada.

@@ -938,3 +938,13 @@ gitleaks se corre igual en la máquina antes de subir algo:
 ```
 docker run --rm -v $PWD:/repo ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
 ```
+
+## Uso de inteligencia artificial
+
+Claude Code (Anthropic) se usó para:
+
+- escribir y corregir código del back y del front (controladores, servicios, migraciones, plantillas Twig, CSS y JavaScript) en los cinco subsistemas;
+- las pruebas de PHPUnit y Playwright, la CI/CD y el despliegue en AWS;
+- la documentación.
+
+Cada cambio salió de una tarea de Jira, fue en su propio PR con la CI en verde y se probó a mano antes de darlo por terminado. Las decisiones de diseño, el modelo de datos y las reglas del negocio son del grupo.
